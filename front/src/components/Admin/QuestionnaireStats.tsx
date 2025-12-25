@@ -9,10 +9,10 @@ import areaOptions from '../Questionnaire/areaOptions';
 import { 
   useUnmountProtection, 
   useAbortController, 
-  globalRequestCache,
+  RequestCache,
   useDebounce,
   withRetry
-} from '@/utils/performance';
+} from '../../utils/performance';
 
 const { Title } = Typography;
 
@@ -88,25 +88,28 @@ const QuestionnaireStats: React.FC = () => {
     setSelectedBasicQ(value);
   }, 300);
 
+  // 使用本地RequestCache实例而不是全局的
+  const localRequestCache = React.useMemo(() => new RequestCache(), []);
+
   React.useEffect(() => {
     if (id) {
       const controller = getController();
       setLoading(true);
       
       Promise.all([
-        globalRequestCache.withDeduplication(
+        localRequestCache.withDeduplication(
           `stats-overview-${id}`,
           () => fetchWithRetry(`/api/stats/questionnaire/${id}/overview`, { signal: controller.signal })
         ),
-        globalRequestCache.withDeduplication(
+        localRequestCache.withDeduplication(
           `level-stats-${id}`,
           () => fetchWithRetry(`/api/stats/questionnaire/${id}/level-stats`, { signal: controller.signal })
         ),
-        globalRequestCache.withDeduplication(
+        localRequestCache.withDeduplication(
           `basic-questions-${id}`,
           () => fetchWithRetry(`/api/stats/questionnaire/${id}/all-basic-questions`, { signal: controller.signal })
         ),
-        globalRequestCache.withDeduplication(
+        localRequestCache.withDeduplication(
           `questionnaire-${id}`,
           () => fetchWithRetry(`/api/questionnaire/${id}`, { signal: controller.signal })
         )
@@ -147,13 +150,13 @@ const QuestionnaireStats: React.FC = () => {
         }
       });
     }
-  }, [id, fetchWithRetry, getController, isUnmountedRef]);
+  }, [id, fetchWithRetry, getController, isUnmountedRef, localRequestCache]);
 
   React.useEffect(() => {
     if (id && selectedBasicQ) {
       const controller = getController();
       
-      globalRequestCache.withDeduplication(
+      localRequestCache.withDeduplication(
         `level-by-basic-${id}-${selectedBasicQ}`,
         () => fetchWithRetry(`/api/stats/questionnaire/${id}/level-by-basic/${selectedBasicQ}`, { signal: controller.signal })
       ).then(res => {
@@ -165,7 +168,7 @@ const QuestionnaireStats: React.FC = () => {
         console.error('Failed to fetch level by basic:', error);
       });
     }
-  }, [id, selectedBasicQ, fetchWithRetry, getController, isUnmountedRef]);
+  }, [id, selectedBasicQ, fetchWithRetry, getController, isUnmountedRef, localRequestCache]);
 
   // 饼图 option
   const pieOption = {
